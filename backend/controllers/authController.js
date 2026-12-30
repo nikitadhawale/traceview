@@ -84,3 +84,42 @@ exports.me = asyncHandler(async (req, res) => {
   if (!user) return fail(res, 'User not found.', 404)
   return ok(res, { user: publicUser(user) })
 })
+
+const updateProfileSchema = z.object({
+  fullName: z.string().trim().min(2, 'Full name must be at least 2 characters.'),
+})
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required.'),
+  newPassword: z.string().min(8, 'New password must be at least 8 characters.'),
+})
+
+// PUT /api/auth/profile
+exports.updateProfile = asyncHandler(async (req, res) => {
+  const parsed = updateProfileSchema.safeParse(req.body)
+  if (!parsed.success) return fail(res, parsed.error.issues[0].message)
+
+  const user = await User.findByIdAndUpdate(
+    req.user.id,
+    { fullName: parsed.data.fullName },
+    { new: true }
+  )
+  if (!user) return fail(res, 'User not found.', 404)
+  return ok(res, { message: 'Profile updated.', user: publicUser(user) })
+})
+
+// PUT /api/auth/password
+exports.changePassword = asyncHandler(async (req, res) => {
+  const parsed = changePasswordSchema.safeParse(req.body)
+  if (!parsed.success) return fail(res, parsed.error.issues[0].message)
+
+  const user = await User.findById(req.user.id).select('+password')
+  if (!user) return fail(res, 'User not found.', 404)
+
+  const matches = await bcrypt.compare(parsed.data.currentPassword, user.password)
+  if (!matches) return fail(res, 'Current password is incorrect.', 401)
+
+  user.password = await bcrypt.hash(parsed.data.newPassword, 12)
+  await user.save()
+  return ok(res, { message: 'Password updated successfully.' })
+})

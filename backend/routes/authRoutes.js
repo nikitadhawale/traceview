@@ -9,5 +9,7 @@ router.post('/login', authLimiter, auth.login)
 router.post('/logout', auth.logout)
 router.post('/refresh', auth.refresh)
 router.get('/me', requireAuth, auth.me)
+router.put('/profile', requireAuth, auth.updateProfile)
+router.put('/password', requireAuth, auth.changePassword)
 
 module.exports = router
